@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WhatsApp Roster — Contact List Builder</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <!-- Animated background orbs -->
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+  <div class="bg-orb bg-orb-3"></div>
+
+  <!-- ===== Header ===== -->
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-glow"></div>
+      <img class="logo" src="icons/icon128.png" alt="WhatsApp Roster" />
+    </div>
+    <div class="title-wrap">
+      <h1>WhatsApp Roster</h1>
+      <p>Build · Filter · Export</p>
+    </div>
+    <div class="status-pill" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
+  </header>
+
+  <!-- ===== Not on WhatsApp screen ===== -->
+  <main id="main">
+    <div id="not-on-whatsapp" class="hidden card empty-state">
+      <div class="empty-icon">⚠</div>
+      <h3>WhatsApp Web not open</h3>
+      <p>Open <a href="https://web.whatsapp.com" target="_blank">web.whatsapp.com</a>, log in, then click the extension icon again.</p>
+    </div>
+
+    <div id="on-whatsapp" class="hidden">
+
+      <!-- ===== Mode tabs ===== -->
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="group" role="tab">
+          <span class="tab-icon">👥</span>
+          <span class="tab-label">Group</span>
+        </button>
+        <button class="mode-tab" data-mode="chats" role="tab">
+          <span class="tab-icon">💬</span>
+          <span class="tab-label">All Chats</span>
+        </button>
+        <button class="mode-tab" data-mode="labels" role="tab">
+          <span class="tab-icon">🏷</span>
+          <span class="tab-label">Labels</span>
+        </button>
+        <div class="tab-indicator"></div>
+      </div>
+
+      <!-- ===== Mode help text ===== -->
+      <div class="mode-help" id="mode-help">
+        <span class="help-icon">💡</span>
+        <span class="help-text">Open the group you want, then click Extract.</span>
+      </div>
+
+      <!-- ===== Action bar ===== -->
+      <div class="action-bar">
+        <button id="extract" class="btn-primary">
+          <span class="btn-icon">⚡</span>
+          <span class="btn-text">Extract</span>
+          <span class="btn-shine"></span>
+        </button>
+        <button id="show-panel" class="btn-icon-only" title="Show floating panel on WhatsApp">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18M9 21V9"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- ===== Progress ===== -->
+      <div id="status-wrap">
+        <div id="status"></div>
+        <div id="progress"><div id="progress-bar"></div></div>
+      </div>
+
+      <!-- ===== Results dashboard ===== -->
+      <div id="results" class="hidden">
+
+        <!-- Stats grid -->
+        <div class="stats-grid">
+          <div class="stat-card stat-primary">
+            <div class="stat-value" id="stat-total">0</div>
+            <div class="stat-label">Total</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-saved">0</div>
+            <div class="stat-label">Saved</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-unsaved">0</div>
+            <div class="stat-label">Unsaved</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-countries">0</div>
+            <div class="stat-label">Countries</div>
+          </div>
+        </div>
+
+        <!-- Search bar -->
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search" placeholder="Search by name or phone…" autocomplete="off" />
+          <button id="search-clear" class="search-clear hidden" title="Clear">×</button>
+        </div>
+
+        <!-- Filter chips -->
+        <div class="filter-section">
+          <div class="filter-header">
+            <span class="filter-title">FILTERS</span>
+            <button id="reset-filters" class="link-btn hidden">Reset</button>
+          </div>
+
+          <!-- Type filters (saved/unsaved/admin/business) -->
+          <div class="chip-row" id="type-chips">
+            <button class="chip chip-toggle active" data-filter="all">All</button>
+            <button class="chip chip-toggle" data-filter="saved">⭐ Saved</button>
+            <button class="chip chip-toggle" data-filter="unsaved">❓ Unsaved</button>
+            <button class="chip chip-toggle hidden" data-filter="admin">👑 Admin</button>
+            <button class="chip chip-toggle hidden" data-filter="business">💼 Business</button>
+          </div>
+
+          <!-- Country chips -->
+          <div class="chip-row" id="country-chips"></div>
+        </div>
+
+        <!-- Filtered count display -->
+        <div class="result-bar">
+          <span id="visible-count">0</span>
+          <span class="result-bar-label">of <span id="total-count">0</span> visible</span>
+        </div>
+
+        <!-- Preview list (scrollable) -->
+        <div class="preview-list" id="preview-list"></div>
+
+        <!-- Export grid -->
+        <div class="export-grid">
+          <button class="export-btn" id="dl-csv">
+            <span class="export-icon">📊</span>
+            <span class="export-label">CSV</span>
+            <span class="export-sub">Excel-ready</span>
+          </button>
+          <button class="export-btn" id="dl-xlsx">
+            <span class="export-icon">📗</span>
+            <span class="export-label">XLSX</span>
+            <span class="export-sub">Native Excel</span>
+          </button>
+          <button class="export-btn" id="dl-vcf">
+            <span class="export-icon">📱</span>
+            <span class="export-label">VCard</span>
+            <span class="export-sub">Phone import</span>
+          </button>
+          <button class="export-btn" id="dl-json">
+            <span class="export-icon">{ }</span>
+            <span class="export-label">JSON</span>
+            <span class="export-sub">Developer</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ===== Toast ===== -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- ===== Footer / Watermark ===== -->
+  <footer>
+    <div class="watermark">
+      Made with <span class="heart">❤</span> by
+      <a href="https://tools.gauraverse.com" target="_blank" rel="noopener">Gaurav</a>
+    </div>
+    <div class="footer-meta">
+      <span class="lifetime"><span class="lifetime-icon">⚡</span><b id="lifetime-count">0</b><span class="lifetime-label">total extracted</span></span>
+      <span class="version">v2.4 • Local & Private</span>
+    </div>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
