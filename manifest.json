@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Roster — Contact List Builder",
-  "version": "2.4.0",
-  "description": "Build a complete roster of WhatsApp contacts from any group, chat, or business label. Filter by country, export to Excel, CSV, VCard, or JSON.",
+  "version": "2.5.0",
+  "description": "Build a complete roster of WhatsApp contacts from any group, chat, or business label. Resilient extraction (handles @lid privacy IDs), country filter, clean Excel/CSV/VCard/JSON exports.",
   "permissions": [
     "activeTab",
     "scripting",

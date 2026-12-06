@@ -168,15 +168,24 @@
   <!-- ===== Toast ===== -->
   <div id="toast" class="toast hidden"></div>
 
-  <!-- ===== Footer / Watermark ===== -->
-  <footer>
-    <div class="watermark">
+  <!-- ===== Footer (Session Warmer-style) ===== -->
+  <footer class="app-footer">
+    <div class="credit">
       Made with <span class="heart">❤</span> by
-      <a href="https://tools.gauraverse.com" target="_blank" rel="noopener">Gaurav</a>
+      <a href="https://tools.gauraverse.com" target="_blank" rel="noopener" id="credit-link">Gaurav</a>
     </div>
-    <div class="footer-meta">
-      <span class="lifetime"><span class="lifetime-icon">⚡</span><b id="lifetime-count">0</b><span class="lifetime-label">total extracted</span></span>
-      <span class="version">v2.4 • Local & Private</span>
+    <div class="footer-divider"></div>
+    <div class="footer-stats">
+      <div class="stat-block">
+        <span class="bolt">⚡</span>
+        <span class="count" id="lifetime-count">0</span>
+        <span class="meta">TOTAL EXTRACTED</span>
+      </div>
+      <div class="version-block">
+        <span id="version-tag">V2.5</span>
+        <span class="bullet">•</span>
+        <span>LOCAL &amp; PRIVATE</span>
+      </div>
     </div>
   </footer>
 

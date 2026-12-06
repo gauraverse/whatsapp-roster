@@ -471,23 +471,24 @@ const csvEscape = (v) => {
   return s;
 };
 
+const HEADERS = ["S.No", "Name", "Phone Number", "Country", "Country Code", "Saved", "Admin", "Business", "Privacy Masked", "Source"];
+const rowToArr = (r, i) => [
+  i + 1,
+  r.name || "",
+  r.phone || "",
+  r.countryName || "",
+  r.countryCode ? "+" + r.countryCode : "",
+  r.saved ? "Yes" : "No",
+  r.isAdmin ? "Yes" : "No",
+  r.isBusiness ? "Yes" : "No",
+  r.privacyMasked ? "Yes" : "No",
+  r.source || ""
+];
+
 const downloadCSV = (rows, name) => {
   if (!rows.length) { showToast("Nothing to export"); return; }
-  const headers = ["S.No", "Name", "Phone Number", "Country", "Country Code", "Saved", "Admin", "Business", "Source"];
-  const lines = [headers.join(",")];
-  rows.forEach((r, i) => {
-    lines.push([
-      i + 1,
-      r.name || "",
-      r.phone || "",
-      r.countryName || "",
-      r.countryCode ? "+" + r.countryCode : "",
-      r.saved ? "Yes" : "No",
-      r.isAdmin ? "Yes" : "No",
-      r.isBusiness ? "Yes" : "No",
-      r.source || ""
-    ].map(csvEscape).join(","));
-  });
+  const lines = [HEADERS.join(",")];
+  rows.forEach((r, i) => lines.push(rowToArr(r, i).map(csvEscape).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   triggerDownload(blob, `${name}_${stamp()}.csv`);
   showToast(`✓ Downloaded ${rows.length} contacts (CSV)`);
@@ -508,21 +509,29 @@ const vcfEscape = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/,/g, "\
 const downloadVCF = (rows, name) => {
   if (!rows.length) { showToast("Nothing to export"); return; }
   const out = [];
+  let skipped = 0;
   for (const r of rows) {
-    if (!r.phone) continue; // VCard needs at least a phone
+    if (!r.phone) { skipped++; continue; } // VCard requires a phone
     const display = r.name || r.phone;
     out.push("BEGIN:VCARD");
     out.push("VERSION:3.0");
     out.push(`FN:${vcfEscape(display)}`);
     if (r.name) out.push(`N:${vcfEscape(r.name)};;;;`);
     out.push(`TEL;TYPE=CELL:${r.phone}`);
-    if (r.countryName) out.push(`NOTE:${vcfEscape("WhatsApp · " + r.countryName + (r.isAdmin ? " · Admin" : "") + (r.isBusiness ? " · Business" : ""))}`);
-    else               out.push(`NOTE:${vcfEscape("WhatsApp" + (r.isAdmin ? " · Admin" : "") + (r.isBusiness ? " · Business" : ""))}`);
+    const notes = ["WhatsApp"];
+    if (r.countryName && r.countryName !== "Unknown") notes.push(r.countryName);
+    if (r.isAdmin)    notes.push("Admin");
+    if (r.isBusiness) notes.push("Business");
+    out.push(`NOTE:${vcfEscape(notes.join(" · "))}`);
     out.push("END:VCARD");
   }
+  if (!out.length) { showToast("No contacts with phones to export"); return; }
   const blob = new Blob([out.join("\r\n")], { type: "text/vcard;charset=utf-8" });
   triggerDownload(blob, `${name}_${stamp()}.vcf`);
-  showToast(`✓ Downloaded ${rows.filter(r => r.phone).length} contacts (VCard)`);
+  const kept = rows.length - skipped;
+  showToast(skipped
+    ? `✓ ${kept} VCards saved · ${skipped} skipped (no phone)`
+    : `✓ Downloaded ${kept} contacts (VCard)`);
 };
 
 // ---------- XLSX (handwritten, no SheetJS) ----------
@@ -599,18 +608,7 @@ const zipFiles = (files) => {
 
 const downloadXLSX = (rows, name) => {
   if (!rows.length) { showToast("Nothing to export"); return; }
-  const headers = ["S.No", "Name", "Phone Number", "Country", "Country Code", "Saved", "Admin", "Business", "Source"];
-  const data = [headers, ...rows.map((r, i) => [
-    i + 1,
-    r.name || "",
-    r.phone || "",
-    r.countryName || "",
-    r.countryCode ? "+" + r.countryCode : "",
-    r.saved ? "Yes" : "No",
-    r.isAdmin ? "Yes" : "No",
-    r.isBusiness ? "Yes" : "No",
-    r.source || ""
-  ])];
+  const data = [HEADERS, ...rows.map((r, i) => rowToArr(r, i))];
   const blob = zipFiles({
     "[Content_Types].xml":         CT_XML,
     "_rels/.rels":                 RELS_XML,

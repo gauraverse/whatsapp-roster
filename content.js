@@ -405,13 +405,20 @@
     if (/^(add member|invite to group via link|search)$/i.test(text)) return null;
 
     // 1) Try data-id attribute on the row or any descendant.
-    //    WhatsApp uses values like "1234567890@c.us" for individuals.
+    //    WhatsApp uses two formats:
+    //      - "1234567890@c.us"  → individual contact, phone in plain digits
+    //      - "1234567890@lid"   → privacy-masked Linked ID (modern WA builds)
+    //    Only @c.us gives us a usable phone directly. For @lid, we fall back
+    //    to the row's other signals (title/aria-label/visible text).
     let phone = "";
-    const idEl = row.querySelector("[data-id]") || row;
-    const dataId = idEl.getAttribute && idEl.getAttribute("data-id");
-    if (dataId) {
-      const m = dataId.match(/(\d{6,15})@c\.us/);
-      if (m) phone = "+" + m[1];
+    let hasLid = false;
+    const idEls = [row, ...$$("[data-id]", row)];
+    for (const el of idEls) {
+      const dataId = el.getAttribute && el.getAttribute("data-id");
+      if (!dataId) continue;
+      const cus = dataId.match(/(\d{6,15})@c\.us/);
+      if (cus) { phone = "+" + cus[1]; break; }
+      if (/@lid\b/i.test(dataId)) hasLid = true;
     }
 
     // 2) Look for any element whose title or aria-label contains a phone number
@@ -433,6 +440,14 @@
         const t = (s.textContent || "").trim();
         if (looksLikePhone(t)) { phone = normalizePhone(t); break; }
       }
+    }
+
+    // 4) Secondary line: WhatsApp sometimes puts the phone number on the
+    //    row's second line (status/subtitle area). Scan the trailing text
+    //    after stripping the main name.
+    if (!phone) {
+      const match = text.match(PHONE_RE);
+      if (match) phone = normalizePhone(match[0]);
     }
 
     // ----- name -----
@@ -488,6 +503,7 @@
       saved,
       isAdmin,
       isBusiness,
+      privacyMasked: hasLid && !phone,
       source: "group",
       raw: text.slice(0, 120)
     };
@@ -519,17 +535,24 @@
     if (!text) return null;
 
     // Look for data-id which encodes the chat type:
-    //   <phone>@c.us → individual chat
+    //   <phone>@c.us → individual chat (phone usable)
+    //   <id>@lid     → individual chat (privacy-masked, phone hidden)
     //   <id>@g.us    → group chat (skip)
     //   <id>@broadcast → broadcast list (skip)
-    const idEl = row.querySelector("[data-id]") || row;
-    const dataId = idEl.getAttribute && idEl.getAttribute("data-id");
+    //   <id>@newsletter → channel (skip)
     let phone = "";
-    if (dataId) {
-      if (/@g\.us|@broadcast/i.test(dataId)) return null; // not 1-1
-      const m = dataId.match(/(\d{6,15})@c\.us/);
-      if (m) phone = "+" + m[1];
+    let hasLid = false;
+    let isGroupRow = false;
+    const idEls = [row, ...$$("[data-id]", row)];
+    for (const el of idEls) {
+      const dataId = el.getAttribute && el.getAttribute("data-id");
+      if (!dataId) continue;
+      if (/@g\.us|@broadcast|@newsletter/i.test(dataId)) { isGroupRow = true; break; }
+      const cus = dataId.match(/(\d{6,15})@c\.us/);
+      if (cus) { phone = "+" + cus[1]; break; }
+      if (/@lid\b/i.test(dataId)) hasLid = true;
     }
+    if (isGroupRow) return null; // not a 1-1 contact
 
     // Fall back to text-based phone detection
     if (!phone) {
@@ -538,6 +561,10 @@
         const t = (s.textContent || "").trim();
         if (looksLikePhone(t)) { phone = normalizePhone(t); break; }
       }
+    }
+    if (!phone) {
+      const match = text.match(PHONE_RE);
+      if (match) phone = normalizePhone(match[0]);
     }
 
     // Name (chat title)
@@ -572,6 +599,7 @@
       saved,
       isAdmin: false,
       isBusiness,
+      privacyMasked: hasLid && !phone,
       source: "chat",
       raw: text.slice(0, 120)
     };
@@ -938,12 +966,26 @@
         </div>
 
         <div id="wa-extr-hint">Tip: open the popup for filters and country chips.</div>
-        <div id="wa-extr-footrow">
-          <span id="wa-extr-counter" title="Lifetime extractions">⚡ <b id="wa-extr-counter-n">0</b></span>
-          <span id="wa-extr-watermark">
+
+        <!-- Session Warmer-style footer: centered credit → divider → stats row -->
+        <div id="wa-extr-foot">
+          <div id="wa-extr-credit">
             Made with <span class="wa-heart">❤</span> by
-            <a href="https://tools.gauraverse.com" target="_blank" rel="noopener">Gaurav</a>
-          </span>
+            <a href="https://tools.gauraverse.com" target="_blank" rel="noopener" id="wa-extr-credit-link">Gaurav</a>
+          </div>
+          <div id="wa-extr-foot-div"></div>
+          <div id="wa-extr-foot-stats">
+            <div class="wa-extr-stat">
+              <span class="wa-extr-bolt">⚡</span>
+              <span class="wa-extr-count" id="wa-extr-counter-n">0</span>
+              <span class="wa-extr-meta">TOTAL EXTRACTED</span>
+            </div>
+            <div class="wa-extr-version">
+              <span class="wa-extr-vtag">V2.5</span>
+              <span class="wa-extr-bullet">•</span>
+              <span>LOCAL &amp; PRIVATE</span>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -1074,7 +1116,7 @@
   };
 
   // Full schema mirrors what the popup writes — keeps both code paths consistent.
-  const FULL_HEADERS = ["S.No", "Name", "Phone Number", "Country", "Country Code", "Saved", "Admin", "Business", "Source"];
+  const FULL_HEADERS = ["S.No", "Name", "Phone Number", "Country", "Country Code", "Saved", "Admin", "Business", "Privacy Masked", "Source"];
   const rowToFullArray = (r, i) => [
     i + 1,
     r.name || "",
@@ -1084,6 +1126,7 @@
     r.saved ? "Yes" : "No",
     r.isAdmin ? "Yes" : "No",
     r.isBusiness ? "Yes" : "No",
+    r.privacyMasked ? "Yes" : "No",
     r.source || ""
   ];
 
